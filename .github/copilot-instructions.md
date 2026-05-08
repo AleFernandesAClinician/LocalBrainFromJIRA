@@ -10,13 +10,16 @@
 - [x] Install Required Extensions
 No extensions needed.
 
-- [ ] Compile the Project
+- [x] Compile the Project
+Dependencies installed in a local virtualenv and tests passed.
 
-- [ ] Create and Run Task
+- [x] Create and Run Task
+Skipped for now: direct CLI usage is sufficient.
 
 - [ ] Launch the Project
 
-- [ ] Ensure Documentation is Complete
+- [x] Ensure Documentation is Complete
+README and project usage are up to date.
 
 - Work through each checklist item systematically.
 - Keep communication concise and focused.
