@@ -39,33 +39,37 @@ class JiraClient:
         response.raise_for_status()
         return response.json()
 
+    @retry(
+        retry=retry_if_exception_type(requests.RequestException),
+        wait=wait_exponential(multiplier=1, min=1, max=10),
+        stop=stop_after_attempt(4),
+        reraise=True,
+    )
+    def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        url = f"{self.base_url}{path}"
+        response = self.session.post(url, json=payload, timeout=self.timeout_seconds)
+        response.raise_for_status()
+        return response.json()
+
     def search_issues(self, jql: str, max_results: int = 500) -> list[JiraIssue]:
         start_at = 0
+        next_page_token: str | None = None
         page_size = 50
         collected: list[JiraIssue] = []
 
         fields = [
             "summary",
             "description",
-            "issuetype",
-            "status",
-            "reporter",
-            "assignee",
-            "labels",
-            "created",
-            "updated",
             "comment",
         ]
 
         while len(collected) < max_results:
-            payload = self._get(
-                "/rest/api/3/search",
-                params={
-                    "jql": jql,
-                    "startAt": start_at,
-                    "maxResults": min(page_size, max_results - len(collected)),
-                    "fields": ",".join(fields),
-                },
+            payload = self._search_page(
+                jql=jql,
+                max_results=min(page_size, max_results - len(collected)),
+                fields=fields,
+                next_page_token=next_page_token,
+                start_at=start_at,
             )
             issues = payload.get("issues", [])
             if not issues:
@@ -75,12 +79,50 @@ class JiraClient:
                 collected.append(self._parse_issue(issue))
 
             start_at += len(issues)
+            next_page_token = payload.get("nextPageToken")
             logger.info("Fetched %s issues so far", len(collected))
 
-            if start_at >= payload.get("total", 0):
+            if payload.get("isLast") is True:
+                break
+            if payload.get("total") is not None and start_at >= payload.get("total", 0):
+                break
+            if payload.get("total") is None and not next_page_token:
                 break
 
         return collected
+
+    def _search_page(
+        self,
+        jql: str,
+        max_results: int,
+        fields: list[str],
+        next_page_token: str | None,
+        start_at: int,
+    ) -> dict[str, Any]:
+        try:
+            # Enhanced search endpoint with cursor pagination.
+            params: dict[str, Any] = {
+                "jql": jql,
+                "maxResults": max_results,
+                "fields": ",".join(fields),
+            }
+            if next_page_token:
+                params["nextPageToken"] = next_page_token
+            return self._get("/rest/api/3/search/jql", params=params)
+        except requests.HTTPError as exc:
+            status_code = exc.response.status_code if exc.response is not None else None
+            if status_code in {404, 410}:
+                # Legacy fallback for tenants still on the classic search endpoint.
+                return self._get(
+                    "/rest/api/3/search",
+                    params={
+                        "jql": jql,
+                        "startAt": start_at,
+                        "maxResults": max_results,
+                        "fields": ",".join(fields),
+                    },
+                )
+            raise
 
     def _parse_issue(self, issue: dict[str, Any]) -> JiraIssue:
         fields = issue.get("fields", {})
