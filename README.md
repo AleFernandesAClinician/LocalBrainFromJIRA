@@ -74,6 +74,12 @@ local-jira-brain sync --with-embeddings false
 
 You can use `data/brain/brain.md` and `data/brain/chunks.jsonl` as local context for prompts, and `brain.index` for a local RAG flow in helper scripts.
 
+## Obsidian integration (beginner guide)
+
+If you want a beginner-friendly setup for Obsidian, read:
+
+- [OBSIDIAN_BEGINNER_GUIDE.md](OBSIDIAN_BEGINNER_GUIDE.md)
+
 ## Tests
 
 ```bash
