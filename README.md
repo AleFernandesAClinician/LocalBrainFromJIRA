@@ -49,7 +49,7 @@ local-jira-brain fetch --max-results 500
 Optionally with custom JQL:
 
 ```bash
-local-jira-brain fetch --jql "project = ABC AND created < -180d ORDER BY created ASC"
+local-jira-brain fetch --jql "project = CP2025 ORDER BY updated DESC" --max-results 2000
 ```
 
 ### 2) Build local brain
