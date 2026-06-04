@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .models import BrainChunk, JiraIssue
+from ..core.models import BrainChunk, JiraIssue
 
 
 def issue_to_chunks(issue: JiraIssue, chunk_size: int = 1200, overlap: int = 200) -> list[BrainChunk]:
@@ -12,7 +12,11 @@ def issue_to_chunks(issue: JiraIssue, chunk_size: int = 1200, overlap: int = 200
                     f"KEY: {issue.key}",
                     f"SUMMARY: {issue.summary}",
                     f"TYPE: {issue.issue_type}",
+                    f"EPIC_KEY: {issue.epic_key}",
+                    f"PARENT_KEY: {issue.parent_key}",
                     f"STATUS: {issue.status}",
+                    f"CREATED: {issue.created.isoformat() if issue.created else ''}",
+                    f"UPDATED: {issue.updated.isoformat() if issue.updated else ''}",
                     f"REPORTER: {issue.reporter}",
                     f"ASSIGNEE: {issue.assignee}",
                     f"LABELS: {', '.join(issue.labels)}",

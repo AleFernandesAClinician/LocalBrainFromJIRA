@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Jira Assistant Demo</title>
+    <style>
+      :root {
+        --bg: #f4f6f8;
+        --panel: #ffffff;
+        --text: #172b4d;
+        --muted: #5e6c84;
+        --primary: #0c66e4;
+        --border: #dfe1e6;
+      }
+      body {
+        margin: 0;
+        background: linear-gradient(180deg, #f4f6f8 0%, #edf2f7 100%);
+        font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+        color: var(--text);
+      }
+      .wrap {
+        max-width: 860px;
+        margin: 36px auto;
+        padding: 0 16px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: 0 8px 24px rgba(9, 30, 66, 0.08);
+        overflow: hidden;
+      }
+      .header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
+      }
+      .title {
+        margin: 0;
+        font-size: 20px;
+      }
+      .subtitle {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .messages {
+        min-height: 260px;
+        max-height: 420px;
+        overflow: auto;
+        padding: 16px 20px;
+        background: #fbfcfe;
+      }
+      .msg {
+        margin: 0 0 12px;
+        padding: 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: #fff;
+        white-space: pre-wrap;
+      }
+      .msg.user {
+        background: #e9f2ff;
+        border-color: #cce0ff;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 4px;
+      }
+      .composer {
+        padding: 12px;
+        border-top: 1px solid var(--border);
+        display: grid;
+        gap: 8px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 84px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px;
+        font-family: inherit;
+        font-size: 14px;
+        box-sizing: border-box;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      button {
+        border: 0;
+        border-radius: 8px;
+        background: var(--primary);
+        color: #fff;
+        font-weight: 600;
+        padding: 10px 14px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .status {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .tickets {
+        margin-top: 8px;
+        font-size: 14px;
+      }
+      .tickets a {
+        color: var(--primary);
+        text-decoration: none;
+      }
+      .tickets a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card">
+        <div class="header">
+          <h1 class="title">Jira Assistant Demo</h1>
+          <p class="subtitle">Ask in natural language. The assistant retrieves local indexed context and generates a response.</p>
+        </div>
+
+        <div id="messages" class="messages"></div>
+
+        <div class="composer">
+          <textarea id="question" placeholder="Example: Which were the last changes regarding Organization Characteristics?"></textarea>
+          <div class="row">
+            <button id="send">Ask</button>
+            <span id="status" class="status">Ready</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const messages = document.getElementById("messages");
+      const statusEl = document.getElementById("status");
+      const questionEl = document.getElementById("question");
+      const sendBtn = document.getElementById("send");
+
+      function appendMessage(role, text, tickets = []) {
+        const box = document.createElement("div");
+        box.className = `msg ${role}`;
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = role === "user" ? "You" : "Assistant";
+
+        const body = document.createElement("div");
+        body.textContent = text;
+
+        box.appendChild(meta);
+        box.appendChild(body);
+
+        if (tickets.length) {
+          const t = document.createElement("div");
+          t.className = "tickets";
+          t.innerHTML = tickets
+            .map((item) => `<div>- <a href="${item.url}" target="_blank" rel="noopener noreferrer">${item.issue_key}</a></div>`)
+            .join("");
+          box.appendChild(t);
+        }
+
+        messages.appendChild(box);
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      async function sendQuestion() {
+        const question = questionEl.value.trim();
+        if (!question) return;
+
+        appendMessage("user", question);
+        questionEl.value = "";
+        sendBtn.disabled = true;
+        statusEl.textContent = "Asking...";
+
+        const controller = new AbortController();
+        const timeoutMs = 25000;
+        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+        try {
+          const response = await fetch("/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              question,
+              backend: "chroma",
+              collection_name: "jira_tickets",
+              embed_provider: "sentence-transformers",
+              embed_model: "sentence-transformers/all-MiniLM-L6-v2",
+              chat_model: "qwen2.5:1.5b",
+              top_k: 1,
+              ollama_base_url: "http://127.0.0.1:11434"
+            })
+          });
+
+          const payload = await response.json();
+          if (!response.ok) {
+            appendMessage("assistant", `Error: ${payload.detail || "Unknown error"}`);
+          } else {
+            appendMessage("assistant", payload.answer || "No answer returned.", payload.tickets || []);
+          }
+        } catch (err) {
+          if (err.name === "AbortError") {
+            appendMessage("assistant", "Request timed out after 25s. Try again or use a smaller local model.");
+          } else {
+            appendMessage("assistant", `Request failed: ${err.message}`);
+          }
+        } finally {
+          clearTimeout(timeoutId);
+          sendBtn.disabled = false;
+          statusEl.textContent = "Ready";
+          questionEl.focus();
+        }
+      }
+
+      sendBtn.addEventListener("click", sendQuestion);
+      questionEl.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          sendQuestion();
+        }
+      });
+
+      appendMessage("assistant", "Hello. Ask about Jira changes and I will return a summary plus ticket links.");
+    </script>
+  </body>
+</html>
