@@ -1,26 +1,28 @@
-<!-- Use this file to provide workspace-specific custom instructions to Copilot. For more details, visit https://code.visualstudio.com/docs/copilot/copilot-customization#_use-a-githubcopilotinstructionsmd-file -->
-- [x] Verify that the copilot-instructions.md file in the .github directory is created.
+# Project Guidelines
 
-- [x] Clarify Project Requirements
+## Overview
+- This repository is a Python 3.10+ CLI for fetching Jira issues and building local retrieval artifacts for local chat/query.
+- Keep changes aligned with the existing pipeline: fetch, normalize, chunk, embed, index, and query/chat.
 
-- [x] Scaffold the Project
+## Code Style
+- Keep code simple, explicit, and typed where practical.
+- Follow the existing module boundaries under `src/local_jira_brain/`.
+- Prefer small focused functions over broad utility layers.
+- Avoid adding dependencies unless the current stack cannot solve the problem cleanly.
 
-- [x] Customize the Project
+## Build and Test
+- Install development dependencies with `pip install -e .[dev]` inside the local virtual environment.
+- Run focused checks first when possible, then `pytest` for broader validation.
+- Keep Ruff compatibility in mind when editing Python files.
 
-- [x] Install Required Extensions
-No extensions needed.
+## Data and Security
+- Treat `.env`, Jira credentials, and ticket content as sensitive.
+- Do not expose secrets or copy private data into docs, tests, or logs.
+- Avoid destructive operations on `data/` unless the task explicitly requires regenerating artifacts.
+- Preserve traceability between generated outputs and the original Jira issue records.
 
-- [x] Compile the Project
-Dependencies installed in a local virtualenv and tests passed.
-
-- [x] Create and Run Task
-Skipped for now: direct CLI usage is sufficient.
-
-- [ ] Launch the Project
-
-- [x] Ensure Documentation is Complete
-README and project usage are up to date.
-
-- Work through each checklist item systematically.
-- Keep communication concise and focused.
-- Follow development best practices.
+## Repository Conventions
+- Source code lives in `src/local_jira_brain/` and tests live in `tests/`.
+- CLI behavior should remain clear and stable unless a task explicitly changes it.
+- Prefer deterministic data processing over prompt-only behavior for ingestion, chunking, and indexing.
+- Update README or usage docs when a change alters commands, outputs, or expected setup.

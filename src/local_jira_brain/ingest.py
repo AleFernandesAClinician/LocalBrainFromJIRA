@@ -3,8 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .chunking import issue_to_chunks
-from .models import BrainChunk, JiraIssue
+from .core.models import BrainChunk, JiraIssue
+from .indexing.chunking import issue_to_chunks
 
 
 def save_issues_jsonl(issues: list[JiraIssue], path: Path) -> None:

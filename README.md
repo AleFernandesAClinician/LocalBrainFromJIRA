@@ -1,93 +1,91 @@
 # local-jira-brain
 
-Python project to connect to Jira, read old tickets and comments, and generate a local brain that can be used with AI tools such as GitHub Copilot.
+Local Jira assistant: fetches Jira tickets (read-only), builds a local index, and serves a local chat API/UI.
 
-## Feasibility
+## Quick start (2 commands)
 
-Yes, it is viable. This project generates local artifacts:
-- `issues.jsonl`: normalized raw tickets.
-- `chunks.jsonl`: chunked text for retrieval.
-- `brain.md`: readable knowledge base.
-- `brain.index` + `brain.metadata.json`: FAISS vector index for local RAG.
-
-## Requirements
-
-- Python 3.10+
-- Jira Cloud credentials (email + API token)
-
-## Installation
+1. Install Python dependencies:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -e .
+make install-deps
 ```
 
-For development and tests:
+2. Run everything locally (clean data + fetch + rebuild + API):
 
 ```bash
-pip install -e .[dev]
+make run-local
 ```
 
-## Configuration
+Then open:
 
-1. Copy `.env.example` to `.env`
-2. Fill in your variables:
-   - `JIRA_BASE_URL`
-   - `JIRA_EMAIL`
-   - `JIRA_API_TOKEN`
-   - `JIRA_PROJECT_KEY`
+- `http://127.0.0.1:8000/demo`
 
-## Usage
+## Required setup
 
-### 1) Fetch historical tickets
+### 1) Jira credentials
+
+Create `.env` (or copy `.env.example`) with:
+
+- `JIRA_BASE_URL`
+- `JIRA_EMAIL`
+- `JIRA_API_TOKEN`
+- `JIRA_PROJECT_KEY`
+
+### 2) Ollama (local)
+
+Install Ollama (macOS):
 
 ```bash
-local-jira-brain fetch --max-results 500
+brew install --cask ollama
 ```
 
-Optionally with custom JQL:
+Start Ollama service:
 
 ```bash
-local-jira-brain fetch --jql "project = CP2025 ORDER BY updated DESC" --max-results 2000
+ollama serve
 ```
 
-### 2) Build local brain
+Download required chat model:
 
 ```bash
-local-jira-brain build --in-file data/issues.jsonl --output-dir data/brain
+ollama pull qwen2.5:1.5b
 ```
 
-### 3) Full pipeline
+Optional (if you switch to Ollama embeddings in Makefile vars):
 
 ```bash
-local-jira-brain sync --max-results 500 --output-dir data/brain
+ollama pull nomic-embed-text
 ```
 
-Disable embeddings (lighter):
+## Make commands
+
+- `make install-deps`: creates `.venv` and installs project dependencies.
+- `make fetch`: only fetch Jira tickets into `data/issues.jsonl`.
+- `make clean-data`: removes all local artifacts under `data/`.
+- `make clean-index`: removes current local index in `data/brain`.
+- `make run-server`: starts API with current index (does not rebuild index).
+- `make run-local`: runs the full pipeline (clean data, fetch, rebuild index, and server).
+
+## Default profile
+
+The repository now uses an **ULTRA_FAST** default profile out of the box:
+
+- Chat model: `qwen2.5:1.5b`
+- Retrieval: `top_k=1`
+- Short generation for speed-first responses
+- Fast timeout with retrieval fallback if Ollama is still warming up
+
+If you change model settings, restart API with:
 
 ```bash
-local-jira-brain sync --with-embeddings false
+make run-server
 ```
 
-## Copilot integration
+## Useful overrides
 
-You can use `data/brain/brain.md` and `data/brain/chunks.jsonl` as local context for prompts, and `brain.index` for a local RAG flow in helper scripts.
-
-## Obsidian integration (beginner guide)
-
-If you want a beginner-friendly setup for Obsidian, read:
-
-- [OBSIDIAN_BEGINNER_GUIDE.md](OBSIDIAN_BEGINNER_GUIDE.md)
-
-## Tests
+Use Make vars only when needed:
 
 ```bash
-pytest
+make fetch JQL="project = CP2026 ORDER BY updated DESC" MAX_RESULTS=1000
+make run-local CHAT_MODEL=qwen2.5:1.5b HOST=127.0.0.1 PORT=8000
 ```
-
-## Current limitations
-
-- Simplified Jira ADF parser.
-- Does not include advanced deduplication or re-ranking.
-- Does not yet implement an MCP server; this can be added as a next step.

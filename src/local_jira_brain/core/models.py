@@ -18,6 +18,8 @@ class JiraIssue(BaseModel):
     summary: str = ""
     description: str = ""
     issue_type: str = ""
+    epic_key: str = ""
+    parent_key: str = ""
     status: str = ""
     reporter: str = ""
     assignee: str = ""
